@@ -6,7 +6,7 @@ x-container-environment: &container-environment
 
 services:
   mihomo:
-    image: docker.io/metacubex/mihomo:v1.19.32
+    image: docker.io/metacubex/mihomo:v1.19.34
     container_name: mihomo
     restart: unless-stopped
     environment: *container-environment

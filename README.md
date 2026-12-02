@@ -13,6 +13,7 @@ Edit `.env` with your subscription URLs, and update `mihomo/config.yaml` with a 
 
 ```bash
 ./proxy.sh refresh
+./proxy.sh refresh-rules
 ./proxy.sh up
 ```
 
@@ -28,7 +29,8 @@ http://127.0.0.1:28080
 ./proxy.sh up           # start services
 ./proxy.sh stop         # stop services
 ./proxy.sh down         # remove containers
-./proxy.sh refresh      # refresh providers and reload mihomo
+./proxy.sh refresh        # refresh providers and reload mihomo
+./proxy.sh refresh-rules  # pre-download or refresh .mrs rule-sets and reload mihomo
 ./proxy.sh reload       # reload mihomo
 ./proxy.sh logs         # show compose logs
 ./proxy.sh ps           # show status
@@ -103,8 +105,8 @@ The dashboard is built from the latest upstream image with `tzdata` added.
 Its display language is a separate browser preference in the language menu;
 select English there when using a new browser or dashboard URL.
 
-The pinned Mihomo version is `v1.19.32`; the refresh container uses Alpine
-`3.24.2`. Update pinned versions in Compose/the Dockerfile for future releases,
+The pinned Mihomo version is `v1.19.34`; the refresh container uses Alpine
+`3.24.4`. Update pinned versions in Compose/the Dockerfile for future releases,
 then run `./proxy.sh upgrade`. This also refreshes the dashboard's latest image.
 
 `./proxy.sh up` starts `provider-refresh-cron`, which refreshes subscription providers every hour:
@@ -133,6 +135,7 @@ orbctl start
 - `proxy.sh`: command entrypoint
 - `mihomo/config.example.yaml`: mihomo config template (copy to `mihomo/config.yaml`)
 - `scripts/provider-refresh.sh`: provider refresh script with proxy fallback and content validation
+- `scripts/ruleset-refresh.sh`: rule-set pre-download / manual refresh script
 - `scripts/provider-refresh.cron`: hourly scheduled refresh
 - `docker/provider-refresh-cron/Dockerfile`: cron container image
 - `docker/metacubexd/Dockerfile`: dashboard image with timezone data

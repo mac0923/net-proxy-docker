@@ -14,7 +14,8 @@ Commands:
   stop         Stop services without removing containers
   down         Stop and remove containers
   reload       Restart mihomo to reload config
-  refresh      Refresh provider files and reload mihomo
+  refresh        Refresh provider files and reload mihomo
+  refresh-rules  Pre-download or refresh .mrs rule-sets and reload mihomo
   reset-cache  Back up and remove mihomo cache, then recreate mihomo
   upgrade      Pull images, rebuild cron image, and recreate services
   clean        Remove stopped project containers and dangling Docker images
@@ -52,6 +53,10 @@ case "$command" in
 
   refresh)
     exec bash "$ROOT/scripts/provider-refresh.sh" "$@"
+    ;;
+
+  refresh-rules)
+    exec bash "$ROOT/scripts/ruleset-refresh.sh" "$@"
     ;;
 
   reset-cache)
