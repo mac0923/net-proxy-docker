@@ -4,4 +4,4 @@ RUN apk add --no-cache bash curl tzdata
 
 WORKDIR /workspace
 
-CMD ["crond", "-f", "-l", "8"]
+CMD ["sh", "-c", "(sleep 2 && bash /workspace/scripts/provider-refresh.sh || true) & exec crond -f -l 8"]

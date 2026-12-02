@@ -109,7 +109,7 @@ The pinned Mihomo version is `v1.19.34`; the refresh container uses Alpine
 `3.24.4`. Update pinned versions in Compose/the Dockerfile for future releases,
 then run `./proxy.sh upgrade`. This also refreshes the dashboard's latest image.
 
-`./proxy.sh up` starts `provider-refresh-cron`, which refreshes subscription providers every hour:
+`./proxy.sh up` starts `provider-refresh-cron`, which automatically refreshes all configured subscription providers on container startup and then every hour:
 
 - Attempts a fast direct download first, then automatically falls back to `http://mihomo:7990`.
 - Validates that the downloaded file is non-empty, non-HTML, and contains a valid `proxies:` section before overwriting the existing provider file.
