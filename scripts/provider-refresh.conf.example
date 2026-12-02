@@ -1,6 +1,6 @@
 # Fallback values for provider refresh script (example file).
 # Copy to scripts/provider-refresh.conf and fill your own values.
 # Priority order for each variable: runtime env > .env > scripts/provider-refresh.conf
-PROVIDER_LIST="equal"
-EQUAL_SUB_URL="https://your-equal-subscription-url"
+PROVIDER_LIST="provider1"
+PROVIDER1_SUB_URL="https://your-provider1-subscription-url"
 SUB_UA="ClashforWindows/0.20.39"

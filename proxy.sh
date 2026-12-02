@@ -17,7 +17,7 @@ Commands:
   refresh      Refresh provider files and reload mihomo
   reset-cache  Back up and remove mihomo cache, then recreate mihomo
   upgrade      Pull images, rebuild cron image, and recreate services
-  clean        Prune stopped containers, unused images, and build cache
+  clean        Remove stopped project containers and dangling Docker images
   ps           Show Compose service status
   logs         Follow Compose logs
   help         Show this help
@@ -90,14 +90,11 @@ case "$command" in
     ;;
 
   clean)
-    echo "[1/3] Remove stopped containers..."
-    docker container prune -f
+    echo "[1/2] Remove stopped containers for this project..."
+    compose rm -f
 
-    echo "[2/3] Remove unused images..."
-    docker image prune -af
-
-    echo "[3/3] Remove unused build cache..."
-    docker builder prune -af
+    echo "[2/2] Remove dangling Docker images..."
+    docker image prune -f
 
     echo "Cleanup completed."
     ;;

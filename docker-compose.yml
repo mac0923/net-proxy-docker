@@ -11,14 +11,11 @@ services:
     restart: unless-stopped
     environment: *container-environment
     ports:
-      - "7990:7990/tcp"
-      - "7990:7990/udp"
-      - "7991:7991/tcp"
-      - "7992:7992/tcp"
-      - "7992:7992/udp"
-      - "7993:7993/tcp"
-      - "7993:7993/udp"
-      - "1053:1053/udp"
+      - "127.0.0.1:7990:7990/tcp"
+      - "127.0.0.1:7990:7990/udp"
+      - "127.0.0.1:7991:7991/tcp"
+      - "127.0.0.1:7992:7992/tcp"
+      - "127.0.0.1:7992:7992/udp"
       - "127.0.0.1:9090:9090/tcp"
     volumes:
       - ./mihomo:/root/.config/mihomo
@@ -38,7 +35,7 @@ services:
       <<: *container-environment
       DEFAULT_BACKEND_URL: http://127.0.0.1:9090
     ports:
-      - "28080:80"
+      - "127.0.0.1:28080:80"
     depends_on:
       - mihomo
     logging:
@@ -60,7 +57,8 @@ services:
       SUB_PROXY_URL: http://mihomo:7990
       SUB_PROXY_NO_PROXY: mihomo,127.0.0.1,localhost
     volumes:
-      - ./:/workspace
+      - ./:/workspace:ro
+      - ./mihomo/providers:/workspace/mihomo/providers:rw
       - ./scripts/provider-refresh.cron:/etc/crontabs/root:ro
     logging:
       options:

@@ -18,10 +18,10 @@
 *.swp
 tmp/
 
-# Keep only baseline mihomo config in repo
+# Keep only config template in repo
 mihomo/*
 !mihomo/
-!mihomo/config.yaml
+!mihomo/config.example.yaml
 
 # Privacy / sensitive local data
 scripts/provider-refresh.conf

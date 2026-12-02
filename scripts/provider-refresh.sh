@@ -81,7 +81,7 @@ SUB_PROXY_NO_PROXY="${SUB_PROXY_NO_PROXY:-mihomo,127.0.0.1,localhost}"
 if [[ -n "$PROCESS_PROVIDER_NAME" ]]; then
   TARGET_LIST="$PROCESS_PROVIDER_NAME"
 else
-  TARGET_LIST="${PROVIDER_LIST:-equal}"
+  TARGET_LIST="${PROVIDER_LIST:-}"
 fi
 
 TARGET_LIST="${TARGET_LIST//,/ }"
@@ -107,7 +107,9 @@ load_mihomo_api_secret() {
 
   if [[ -f "$MIHOMO_CONFIG_FILE" ]]; then
     MIHOMO_API_SECRET="$(
-      sed -nE 's/^[[:space:]]*secret:[[:space:]]*"?([^"#]+)"?.*$/\1/p' "$MIHOMO_CONFIG_FILE" | head -n 1
+      sed -nE 's/^[[:space:]]*secret:[[:space:]]*"?([^"#]+)"?.*$/\1/p' "$MIHOMO_CONFIG_FILE" \
+        | head -n 1 \
+        | sed -E 's/[[:space:]]+$//'
     )"
   fi
 }
@@ -165,12 +167,13 @@ download_provider() {
   local tmp_file="$3"
   local direct_status
   local proxied_status
-  local -a curl_args
+  local -a direct_curl_args proxied_curl_args
 
-  curl_args=(-fsSL --retry 3 --retry-all-errors --connect-timeout 10 --max-time 60 -A "$UA" "$provider_url" -o "$tmp_file")
+  direct_curl_args=(-fsSL --retry 1 --connect-timeout 5 --max-time 15 -A "$UA" "$provider_url" -o "$tmp_file")
+  proxied_curl_args=(-fsSL --retry 3 --retry-all-errors --connect-timeout 10 --max-time 60 -A "$UA" "$provider_url" -o "$tmp_file")
 
   rm -f "$tmp_file"
-  if HTTP_PROXY= HTTPS_PROXY= ALL_PROXY= http_proxy= https_proxy= all_proxy= curl "${curl_args[@]}"; then
+  if HTTP_PROXY= HTTPS_PROXY= ALL_PROXY= http_proxy= https_proxy= all_proxy= curl "${direct_curl_args[@]}"; then
     return 0
   fi
   direct_status=$?
@@ -189,12 +192,34 @@ download_provider() {
     all_proxy="$SUB_PROXY_URL" \
     NO_PROXY="$SUB_PROXY_NO_PROXY" \
     no_proxy="$SUB_PROXY_NO_PROXY" \
-    curl "${curl_args[@]}"; then
+    curl "${proxied_curl_args[@]}"; then
     return 0
   fi
   proxied_status=$?
 
   return "$proxied_status"
+}
+
+validate_provider_file() {
+  local provider="$1"
+  local file="$2"
+
+  if [[ ! -s "$file" ]]; then
+    echo "Downloaded file for provider '$provider' is empty; keeping existing file." >&2
+    return 1
+  fi
+
+  if tr -d '\r' < "$file" | head -n 5 | grep -qiE '^[[:space:]]*(<!doctype|<html)'; then
+    echo "Downloaded file for provider '$provider' looks like HTML; keeping existing file." >&2
+    return 1
+  fi
+
+  if ! tr -d '\r' < "$file" | grep -qE '^proxies:[[:space:]]*($|#)'; then
+    echo "Downloaded file for provider '$provider' is missing a valid 'proxies:' section; keeping existing file." >&2
+    return 1
+  fi
+
+  return 0
 }
 
 for provider in $TARGET_LIST; do
@@ -228,6 +253,12 @@ for provider in $TARGET_LIST; do
 
   if ! download_provider "$provider" "$provider_url" "$tmp_file"; then
     echo "Failed to refresh provider '$provider'." >&2
+    FAILED_PROVIDERS+=("$provider")
+    ((FAILED_PROVIDER_COUNT += 1))
+    continue
+  fi
+
+  if ! validate_provider_file "$provider" "$tmp_file"; then
     FAILED_PROVIDERS+=("$provider")
     ((FAILED_PROVIDER_COUNT += 1))
     continue

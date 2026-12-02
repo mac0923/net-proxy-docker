@@ -1,0 +1,178 @@
+# Standard mihomo (Clash.Meta) config template with rule-based routing.
+# Copy to mihomo/config.yaml and replace the secret and provider entries before starting.
+mixed-port: 7990
+port: 7991
+socks-port: 7992
+allow-lan: true
+mode: rule
+ipv6: false
+log-level: info
+external-controller: 0.0.0.0:9090
+secret: "change-me"
+
+external-controller-cors:
+  allow-origins:
+    - "http://localhost:28080"
+    - "http://127.0.0.1:28080"
+  allow-private-network: true
+
+# DNS
+dns:
+  enable: true
+  listen: 0.0.0.0:1053
+  ipv6: false
+  enhanced-mode: fake-ip
+  default-nameserver:
+    - 127.0.0.11
+  # Bootstrap proxy-node hostnames separately to avoid recursive proxy DNS.
+  proxy-server-nameserver:
+    - 127.0.0.11
+  # Direct outbound domains use local Docker/host DNS for optimal CN CDN IPs.
+  direct-nameserver:
+    - 127.0.0.11
+  nameserver-policy:
+    "rule-set:private-domain,cn-domain":
+      - 127.0.0.11
+  # Non-CN domains follow the selected PROXY node via encrypted DoH.
+  # Fixed resolver IPs avoid a separate DNS lookup for the DoH endpoints.
+  nameserver:
+    - https://1.1.1.1/dns-query#PROXY
+    - https://8.8.8.8/dns-query#PROXY
+
+# TUN is disabled in this Docker deployment because the container does not
+# provide a usable TUN device. Use the explicit proxy ports instead.
+tun:
+  enable: false
+  stack: mixed
+  auto-route: true
+  auto-detect-interface: true
+
+proxy-providers:
+  provider1:
+    type: file
+    path: ./providers/provider1.yaml
+    health-check:
+      enable: true
+      interval: 600
+      url: https://cp.cloudflare.com/generate_204
+
+proxies: []
+
+proxy-groups:
+  - name: "PROXY"
+    type: select
+    proxies:
+      - PROVIDER1
+  - name: "PROVIDER1"
+    type: select
+    use:
+      - provider1
+
+# Official MetaCubeX .mrs rule-sets (auto-updated every 24 hours by mihomo).
+rule-providers:
+  private-domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs
+    path: ./ruleset/private-domain.mrs
+    interval: 86400
+    proxy: PROXY
+  private-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs
+    path: ./ruleset/private-ip.mrs
+    interval: 86400
+    proxy: PROXY
+  ai-domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs
+    path: ./ruleset/ai-domain.mrs
+    interval: 86400
+    proxy: PROXY
+  google-domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs
+    path: ./ruleset/google-domain.mrs
+    interval: 86400
+    proxy: PROXY
+  cn-domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs
+    path: ./ruleset/cn-domain.mrs
+    interval: 86400
+    proxy: PROXY
+  cn-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
+    path: ./ruleset/cn-ip.mrs
+    interval: 86400
+    proxy: PROXY
+
+rules:
+  # 1. Local / LAN traffic always goes direct.
+  - RULE-SET,private-domain,DIRECT
+  - RULE-SET,private-ip,DIRECT,no-resolve
+
+  # 2. Force AI, Code Agent, and Google domains through PROXY (before CN rules).
+  # Claude / Anthropic
+  - DOMAIN-SUFFIX,anthropic.com,PROXY
+  - DOMAIN-SUFFIX,claude.ai,PROXY
+  - DOMAIN-SUFFIX,claude.com,PROXY
+  - DOMAIN-SUFFIX,clau.de,PROXY
+  - DOMAIN-SUFFIX,claudeusercontent.com,PROXY
+  # GPT / OpenAI / Codex
+  - DOMAIN-SUFFIX,openai.com,PROXY
+  - DOMAIN-SUFFIX,chatgpt.com,PROXY
+  - DOMAIN-SUFFIX,oaistatic.com,PROXY
+  - DOMAIN-SUFFIX,oaiusercontent.com,PROXY
+  - DOMAIN-SUFFIX,sora.com,PROXY
+  - DOMAIN-SUFFIX,ai.com,PROXY
+  # Gemini / Antigravity / Google
+  - DOMAIN-SUFFIX,antigravity.google,PROXY
+  - DOMAIN-SUFFIX,deepmind.google,PROXY
+  - DOMAIN-SUFFIX,deepmind.com,PROXY
+  - DOMAIN-SUFFIX,google.dev,PROXY
+  - DOMAIN-SUFFIX,google.com,PROXY
+  - DOMAIN-SUFFIX,googleapis.com,PROXY
+  - DOMAIN-SUFFIX,gstatic.com,PROXY
+  - DOMAIN-SUFFIX,googleusercontent.com,PROXY
+  - DOMAIN-SUFFIX,gvt1.com,PROXY
+  - DOMAIN-SUFFIX,gvt2.com,PROXY
+  - DOMAIN-SUFFIX,ggpht.com,PROXY
+  - DOMAIN-SUFFIX,withgoogle.com,PROXY
+  # Grok / Grok Build (xAI + Cursor)
+  - DOMAIN-SUFFIX,x.ai,PROXY
+  - DOMAIN-SUFFIX,grok.com,PROXY
+  - DOMAIN-SUFFIX,grokusercontent.com,PROXY
+  - DOMAIN-SUFFIX,grokipedia.com,PROXY
+  - DOMAIN-SUFFIX,spacexsi.com,PROXY
+  - DOMAIN-SUFFIX,cursor.com,PROXY
+  - DOMAIN-SUFFIX,cursor.sh,PROXY
+  - DOMAIN-SUFFIX,cursor-cdn.com,PROXY
+  - DOMAIN-SUFFIX,cursorapi.com,PROXY
+  - DOMAIN-SUFFIX,cursorvm.com,PROXY
+  # Muse (Meta AI)
+  - DOMAIN-SUFFIX,meta.ai,PROXY
+  - DOMAIN-SUFFIX,metaaiusercontent.com,PROXY
+  - DOMAIN-SUFFIX,meta.com,PROXY
+  # Official MetaCubeX AI & Google rule-sets
+  - RULE-SET,ai-domain,PROXY
+  - RULE-SET,google-domain,PROXY
+
+  # 3. China mainland domains and IPs go direct.
+  - RULE-SET,cn-domain,DIRECT
+  - RULE-SET,cn-ip,DIRECT
+
+  # 4. Everything else goes through the selected PROXY node.
+  - MATCH,PROXY

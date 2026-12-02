@@ -1,24 +1,25 @@
 # mihomo + MetaCubeXD Docker
 
-Run `mihomo` and `MetaCubeXD` with Docker Compose, with scheduled provider refresh.
+Run `mihomo` and `MetaCubeXD` with Docker Compose to provide a local-only (`127.0.0.1`), rule-based proxy for apps on this machine without enabling the OS system proxy. Includes hourly subscription refresh and automatic daily rule-set updates.
 
 ## Quick Start
 
 ```bash
 cp .env.example .env
+cp mihomo/config.example.yaml mihomo/config.yaml
 ```
 
-Edit `.env` with your subscription values, then run:
+Edit `.env` with your subscription URLs, and update `mihomo/config.yaml` with a strong API `secret` and your provider names, then run:
 
 ```bash
 ./proxy.sh refresh
 ./proxy.sh up
 ```
 
-Open the dashboard:
+Open the dashboard and select an outbound node in the `PROXY` group:
 
 ```text
-http://localhost:28080
+http://127.0.0.1:28080
 ```
 
 ## Commands
@@ -32,7 +33,7 @@ http://localhost:28080
 ./proxy.sh logs         # show compose logs
 ./proxy.sh ps           # show status
 ./proxy.sh upgrade      # pull images and recreate services
-./proxy.sh clean        # clean unused Docker resources
+./proxy.sh clean        # remove stopped project containers and dangling images
 ./proxy.sh reset-cache  # reset mihomo cache.db
 ```
 
@@ -41,8 +42,8 @@ http://localhost:28080
 `.env` example:
 
 ```bash
-PROVIDER_LIST="equal"
-EQUAL_SUB_URL="..."
+PROVIDER_LIST="provider1"
+PROVIDER1_SUB_URL="..."
 SUB_UA="ClashforWindows/0.20.39"
 ```
 
@@ -54,17 +55,46 @@ cp scripts/provider-refresh.conf.example scripts/provider-refresh.conf
 
 Config priority: runtime environment variables > `.env` > `scripts/provider-refresh.conf`.
 
-## Ports
+Local runtime files (`.env`, `scripts/provider-refresh.conf`, `mihomo/config.yaml`, `mihomo/providers/*.yaml`, `mihomo/ruleset/*.mrs`) are ignored by Git so secrets and subscriptions are never tracked.
 
-- MetaCubeXD: `http://localhost:28080`
-- mihomo API: `http://localhost:9090`
-- mixed proxy: `7990`
-- HTTP: `7991`
-- SOCKS5: `7992`
-- redir: `7993`
-- DNS: `1053/udp`
+## Ports & Security
 
-## Scheduled Refresh
+All host ports are bound to `127.0.0.1` for local apps only:
+
+- MetaCubeXD: `http://127.0.0.1:28080`
+- mihomo API: `http://127.0.0.1:9090`
+- mixed proxy (HTTP + SOCKS5): `127.0.0.1:7990`
+- HTTP proxy: `127.0.0.1:7991`
+- SOCKS5 proxy: `127.0.0.1:7992`
+
+Security defaults:
+
+- Mihomo API CORS (`external-controller-cors`) only allows `http://localhost:28080` and `http://127.0.0.1:28080`.
+- `provider-refresh-cron` mounts the repository read-only (`:ro`) and only has write access to `mihomo/providers/` (`:rw`).
+
+## Routing Rules & DNS
+
+`mihomo` runs in `rule` mode (whitelist strategy) using official `MetaCubeX/meta-rules-dat` `.mrs` binary rule-sets, cached in `mihomo/ruleset/` and auto-updated every 24 hours (`interval: 86400`) via `PROXY`:
+
+1. **Private / LAN** (`private-domain`, `private-ip`) → `DIRECT`
+2. **AI, Code Agents & Google** → `PROXY` (evaluated before CN rules):
+   - Explicit domains for **Claude / Anthropic**, **GPT / OpenAI / Codex**, **Gemini / Antigravity / Google**, **Grok / Grok Build (xAI + Cursor)**, and **Muse (Meta AI)**
+   - Official `category-ai-!cn` and `google` `.mrs` rule-sets
+3. **China Mainland** (`cn-domain`, `cn-ip`) → `DIRECT`
+4. **Fallback (`MATCH`)** → `PROXY`
+
+DNS behavior:
+
+- Proxy node hostnames and direct (`private-domain`, `cn-domain`) lookups use local Docker/host DNS (`127.0.0.11`).
+- Non-CN lookups use encrypted DoH (`1.1.1.1`, `8.8.8.8`) over `PROXY`.
+
+You can inspect or manually refresh rule-sets in MetaCubeXD under **Rules → Rule Providers**. Reload after editing `mihomo/config.yaml`:
+
+```bash
+./proxy.sh reload
+```
+
+## Scheduled Refresh & Versions
 
 All containers use the `America/New_York` timezone, including daylight saving
 time, and English environment settings (`LANG`/`LC_ALL=en_US.UTF-8`,
@@ -77,20 +107,14 @@ The pinned Mihomo version is `v1.19.32`; the refresh container uses Alpine
 `3.24.2`. Update pinned versions in Compose/the Dockerfile for future releases,
 then run `./proxy.sh upgrade`. This also refreshes the dashboard's latest image.
 
-`./proxy.sh up` starts `provider-refresh-cron`, which refreshes providers every hour.
+`./proxy.sh up` starts `provider-refresh-cron`, which refreshes subscription providers every hour:
+
+- Attempts a fast direct download first, then automatically falls back to `http://mihomo:7990`.
+- Validates that the downloaded file is non-empty, non-HTML, and contains a valid `proxies:` section before overwriting the existing provider file.
+- Hot-reloads `mihomo` via its controller API.
 
 ```bash
 docker logs -f provider-refresh-cron
-```
-
-## MetaCubeXD
-
-This config uses `GLOBAL` as the main outbound group. In MetaCubeXD, select nodes from `GLOBAL`.
-
-Reload after config changes:
-
-```bash
-./proxy.sh reload
 ```
 
 ## OrbStack
@@ -107,9 +131,9 @@ orbctl start
 
 - `docker-compose.yml`: service orchestration
 - `proxy.sh`: command entrypoint
-- `mihomo/config.yaml`: mihomo config
-- `scripts/provider-refresh.sh`: provider refresh script
-- `scripts/provider-refresh.cron`: scheduled refresh
+- `mihomo/config.example.yaml`: mihomo config template (copy to `mihomo/config.yaml`)
+- `scripts/provider-refresh.sh`: provider refresh script with proxy fallback and content validation
+- `scripts/provider-refresh.cron`: hourly scheduled refresh
 - `docker/provider-refresh-cron/Dockerfile`: cron container image
 - `docker/metacubexd/Dockerfile`: dashboard image with timezone data
 
