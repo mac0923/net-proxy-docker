@@ -31,6 +31,9 @@ http://127.0.0.1:28080
 ./proxy.sh down         # remove containers
 ./proxy.sh refresh        # refresh providers and reload mihomo
 ./proxy.sh refresh-rules  # pre-download or refresh .mrs rule-sets and reload mihomo
+./proxy.sh add-sub <name> <url>  # add a subscription provider and reload mihomo
+./proxy.sh remove-sub <name>     # remove a subscription provider and reload mihomo
+./proxy.sh list-subs             # list configured subscription providers
 ./proxy.sh reload       # reload mihomo
 ./proxy.sh logs         # show compose logs
 ./proxy.sh ps           # show status
@@ -58,6 +61,16 @@ cp scripts/provider-refresh.conf.example scripts/provider-refresh.conf
 Config priority: runtime environment variables > `.env` > `scripts/provider-refresh.conf`.
 
 Local runtime files (`.env`, `scripts/provider-refresh.conf`, `mihomo/config.yaml`, `mihomo/providers/*.yaml`, `mihomo/ruleset/*.mrs`) are ignored by Git so secrets and subscriptions are never tracked.
+
+Add or remove a subscription provider:
+
+```bash
+./proxy.sh add-sub <name> <url>   # add provider, download it, and reload mihomo
+./proxy.sh remove-sub <name>      # remove provider config, settings, and cached file
+./proxy.sh list-subs              # list providers with URL/file status
+```
+
+`add-sub` updates `mihomo/config.yaml` (`proxy-providers`, a selectable group, and the `PROXY` group list), writes `<NAME>_SUB_URL` and `PROVIDER_LIST` to the active settings file (`scripts/provider-refresh.conf`, or `.env` when it is non-empty), then downloads the provider and reloads mihomo. Rules are global, so all routing rules apply to the new provider automatically. `remove-sub` reverses these changes and rolls back if the reload fails.
 
 ## Ports & Security
 
@@ -135,6 +148,7 @@ orbctl start
 - `proxy.sh`: command entrypoint
 - `mihomo/config.example.yaml`: mihomo config template (copy to `mihomo/config.yaml`)
 - `scripts/provider-refresh.sh`: provider refresh script with proxy fallback and content validation
+- `scripts/provider-manage.sh`: add / remove / list subscription providers
 - `scripts/ruleset-refresh.sh`: rule-set pre-download / manual refresh script
 - `scripts/provider-refresh.cron`: hourly scheduled refresh
 - `docker/provider-refresh-cron/Dockerfile`: cron container image

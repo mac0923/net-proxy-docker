@@ -271,11 +271,13 @@ for provider in $TARGET_LIST; do
 done
 
 if (( SUCCESS_PROVIDER_COUNT > 0 )); then
-  load_mihomo_api_secret
+  if [[ "${SKIP_RELOAD:-0}" != "1" ]]; then
+    load_mihomo_api_secret
 
-  if ! reload_mihomo_via_api && ! restart_mihomo_via_docker; then
-    echo "Refreshed providers, but failed to reload mihomo via API or docker restart." >&2
-    exit 1
+    if ! reload_mihomo_via_api && ! restart_mihomo_via_docker; then
+      echo "Refreshed providers, but failed to reload mihomo via API or docker restart." >&2
+      exit 1
+    fi
   fi
 fi
 

@@ -16,6 +16,9 @@ Commands:
   reload       Restart mihomo to reload config
   refresh        Refresh provider files and reload mihomo
   refresh-rules  Pre-download or refresh .mrs rule-sets and reload mihomo
+  add-sub <name> <url>  Add a subscription provider and reload mihomo
+  remove-sub <name>     Remove a subscription provider and reload mihomo
+  list-subs             List configured subscription providers
   reset-cache  Back up and remove mihomo cache, then recreate mihomo
   upgrade      Pull images, rebuild cron image, and recreate services
   clean        Remove stopped project containers and dangling Docker images
@@ -57,6 +60,18 @@ case "$command" in
 
   refresh-rules)
     exec bash "$ROOT/scripts/ruleset-refresh.sh" "$@"
+    ;;
+
+  add-sub)
+    exec bash "$ROOT/scripts/provider-manage.sh" add "$@"
+    ;;
+
+  remove-sub|del-sub)
+    exec bash "$ROOT/scripts/provider-manage.sh" remove "$@"
+    ;;
+
+  list-subs)
+    exec bash "$ROOT/scripts/provider-manage.sh" list "$@"
     ;;
 
   reset-cache)
